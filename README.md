@@ -492,9 +492,12 @@ box-model properties added for host toolbars are also value-checked:
 | `background` | `none`, `transparent`, hex, `rgb()` or `rgba()` color |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | `auto`, `0`, or a signed length in `px`, `em`, `rem`, `%` |
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | `0`, or a non-negative length in `px`, `em`, `rem`, `%` |
+| `text-align` | `left`, `right`, `center`, `justify`, `start`, `end` |
 
 The `background` shorthand replaces any existing background image or gradient on
-that element. Anything else is rejected and the source is left unchanged.
+that element. `text-align` is inherited, so setting it on a container aligns all
+the text inside it unless a child overrides it, and it has no effect on inline
+elements. Anything else is rejected and the source is left unchanged.
 
 ### Relative resources and `baseUrl`
 

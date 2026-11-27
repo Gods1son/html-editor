@@ -154,13 +154,15 @@ function isSafeColorValue(normalized) {
     || /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+(?:\s*,\s*[\d.]+)?\s*\)$/i.test(normalized);
 }
 
-// 宿主工具栏驱动的元素级样式（背景、外边距、内边距）。这些属性写入时按值校验，
+// 宿主工具栏驱动的元素级样式（背景、外边距、内边距、文字对齐）。这些属性写入时按值校验，
 // 拒绝 url()、分号拼接等任意 CSS；其余历史属性保持原有的仅校验属性名的行为。
 const boxLength = /^(?:0|\d+(?:\.\d+)?(?:px|em|rem|%))$/;
 const signedBoxLength = /^(?:0|-?\d+(?:\.\d+)?(?:px|em|rem|%))$/;
+const textAlignValue = /^(?:left|right|center|justify|start|end)$/;
 
 function isSafeElementStyleValue(property, value) {
   const normalized = String(value ?? "").trim().toLowerCase();
+  if (property === "text-align") return textAlignValue.test(normalized);
   if (property === "background") {
     return normalized === "none" || normalized === "transparent" || isSafeColorValue(normalized);
   }

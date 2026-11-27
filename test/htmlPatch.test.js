@@ -759,3 +759,31 @@ test("still rejects properties outside the style allowlist", () => {
   assert.equal(result.matched, false);
   assert.equal(result.html, source);
 });
+
+test("accepts only known text-align keywords", () => {
+  const source = '<p id="copy" style="color: #111">Hello</p>';
+
+  for (const value of ["left", "center", "right", "justify", "start", "end", "CENTER"]) {
+    const result = patchElementInHtml(source, { id: "copy" }, [
+      { type: "inline-style", property: "text-align", value },
+    ]);
+    assert.equal(result.matched, true, `${value} should be accepted`);
+    assert.match(result.html, new RegExp(`text-align: ${value}`));
+  }
+
+  for (const value of ["center; position: fixed", "inherit", "10px", "url(x)", "foo"]) {
+    const result = patchElementInHtml(source, { id: "copy" }, [
+      { type: "inline-style", property: "text-align", value },
+    ]);
+    assert.equal(result.matched, false, `${value} should be rejected`);
+    assert.equal(result.html, source);
+  }
+
+  const cleared = patchElementInHtml(
+    '<p id="copy" style="text-align: right">Hello</p>',
+    { id: "copy" },
+    [{ type: "inline-style", property: "text-align", value: "" }],
+  );
+  assert.equal(cleared.matched, true);
+  assert.equal(cleared.html, '<p id="copy">Hello</p>');
+});
