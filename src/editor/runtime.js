@@ -1095,6 +1095,31 @@ export function createHtmlEditorRuntime({
     return state.source;
   }
 
+  // Host-driven inline style change (for example a custom style toolbar).
+  // Mirrors the default UI's onStyleOperations flow so history, onChange and the
+  // selection overlay stay in sync. Applies to the selected element unless an
+  // element inside the preview document is passed explicitly.
+  function applyStyleOperations(operations, element = selectedElement()) {
+    if (state.destroyed || state.readonly) return false;
+    const list = Array.isArray(operations)
+      ? operations.filter((operation) => operation && operation.property)
+      : [];
+    if (list.length === 0 || !element?.isConnected) return false;
+
+    stopInlineEdit({ commit: true });
+    recordHistory();
+    for (const { property, value } of list) {
+      if (value == null || value === "") element.style.removeProperty(property);
+      else element.style.setProperty(property, String(value));
+    }
+
+    const committed = commitStyleOperations(list, element, "style");
+    const snapshot = refreshSelection();
+    state.ui?.updateSelection(snapshot, null);
+    onSelectionChange(snapshot);
+    return committed;
+  }
+
   function destroy() {
     if (state.destroyed) return;
     state.destroyed = true;
@@ -1148,6 +1173,7 @@ export function createHtmlEditorRuntime({
     undo,
     redo,
     flush,
+    applyStyleOperations,
     destroy,
   };
 

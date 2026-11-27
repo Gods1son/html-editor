@@ -39,6 +39,16 @@ export interface HtmlEditor {
   undo(): Promise<boolean>;
   redo(): Promise<boolean>;
   flush(): Promise<string>;
+  /**
+   * Applies inline styles to the selected element (or `element`, which must live in the
+   * preview document). An empty value removes the property. Recorded in history, written
+   * back to the source, and reported through `onChange` / `onSelectionChange`.
+   * Returns `false` when read-only, nothing is selected, or the patch is rejected.
+   */
+  applyStyleOperations(
+    operations: Array<{ property: string; value: string }>,
+    element?: Element,
+  ): boolean;
   destroy(): void;
 }
 

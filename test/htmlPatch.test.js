@@ -688,3 +688,74 @@ test("rejects range HTML that changes authored wrapper attributes", () => {
   assert.equal(changedHref.matched, false);
   assert.equal(changedHref.html, source);
 });
+
+test("applies host box-model styles and removes them again", () => {
+  const source = '<section id="hero" class="skills"><p>Keep</p></section>';
+  const styled = patchElementInHtml(source, { id: "hero" }, [
+    { type: "inline-style", property: "background", value: "#f7f5fb" },
+    { type: "inline-style", property: "padding-top", value: "48px" },
+    { type: "inline-style", property: "margin-bottom", value: "-8px" },
+    { type: "inline-style", property: "margin-left", value: "auto" },
+    { type: "inline-style", property: "padding-left", value: "0" },
+  ]);
+
+  assert.equal(styled.matched, true);
+  assert.equal(
+    styled.html,
+    '<section id="hero" class="skills" style="background: #f7f5fb; padding-top: 48px; margin-bottom: -8px; margin-left: auto; padding-left: 0"><p>Keep</p></section>',
+  );
+
+  const cleared = patchElementInHtml(styled.html, { id: "hero" }, [
+    { type: "inline-style", property: "background", value: "" },
+    { type: "inline-style", property: "padding-top", value: "" },
+    { type: "inline-style", property: "margin-bottom", value: "" },
+    { type: "inline-style", property: "margin-left", value: "" },
+    { type: "inline-style", property: "padding-left", value: "" },
+  ]);
+
+  assert.equal(cleared.matched, true);
+  assert.equal(cleared.html, source);
+});
+
+test("replaces an existing background shorthand in place", () => {
+  const source = '<section id="hero" style="background: linear-gradient(red, blue); color: #111">x</section>';
+  const result = patchElementInHtml(source, { id: "hero" }, [
+    { type: "inline-style", property: "background", value: "#ffffff" },
+  ]);
+
+  assert.equal(result.matched, true);
+  assert.equal(result.html, '<section id="hero" style="background: #ffffff; color: #111">x</section>');
+});
+
+test("rejects unsafe or malformed values for host box-model styles", () => {
+  const source = '<section id="hero">x</section>';
+  const rejected = [
+    ["background", "url(https://example.com/x.png)"],
+    ["background", "red; position: fixed"],
+    ["background", "#fff} body{display:none"],
+    ["margin-top", "calc(100% - 1px)"],
+    ["margin-top", "10"],
+    ["margin-right", "1px; top: 0"],
+    ["padding-bottom", "-4px"],
+    ["padding-left", "auto"],
+    ["padding-right", "expression(alert(1))"],
+  ];
+
+  for (const [property, value] of rejected) {
+    const result = patchElementInHtml(source, { id: "hero" }, [
+      { type: "inline-style", property, value },
+    ]);
+    assert.equal(result.matched, false, `${property}: ${value} should be rejected`);
+    assert.equal(result.html, source);
+  }
+});
+
+test("still rejects properties outside the style allowlist", () => {
+  const source = '<section id="hero">x</section>';
+  const result = patchElementInHtml(source, { id: "hero" }, [
+    { type: "inline-style", property: "background-image", value: "url(x.png)" },
+  ]);
+
+  assert.equal(result.matched, false);
+  assert.equal(result.html, source);
+});

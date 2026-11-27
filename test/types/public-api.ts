@@ -48,6 +48,10 @@ function assertPublicApiTypes(
   mounted.setScaleToFit(false);
   mounted.scaleToFit;
   mounted.refreshFit();
+  mounted.applyStyleOperations([
+    { property: "background", value: "#ffffff" },
+    { property: "padding-top", value: "" },
+  ]);
   mounted.scale;
   mounted.destroy();
 

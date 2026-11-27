@@ -3,6 +3,7 @@ import { selectAll } from "css-select";
 import { patchTableElementHtml } from "./tablePatch.js";
 
 const allowedStyleProperties = new Set([
+  "background",
   "box-sizing",
   "color",
   "display",
@@ -12,8 +13,16 @@ const allowedStyleProperties = new Set([
   "left",
   "letter-spacing",
   "line-height",
+  "margin-bottom",
+  "margin-left",
+  "margin-right",
+  "margin-top",
   "max-width",
   "overflow-wrap",
+  "padding-bottom",
+  "padding-left",
+  "padding-right",
+  "padding-top",
   "position",
   "text-align",
   "text-decoration-line",
@@ -140,12 +149,31 @@ function escapeAttribute(value) {
     .replace(/>/g, "&gt;");
 }
 
+function isSafeColorValue(normalized) {
+  return /^#[0-9a-f]{3,8}$/i.test(normalized)
+    || /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+(?:\s*,\s*[\d.]+)?\s*\)$/i.test(normalized);
+}
+
+// 宿主工具栏驱动的元素级样式（背景、外边距、内边距）。这些属性写入时按值校验，
+// 拒绝 url()、分号拼接等任意 CSS；其余历史属性保持原有的仅校验属性名的行为。
+const boxLength = /^(?:0|\d+(?:\.\d+)?(?:px|em|rem|%))$/;
+const signedBoxLength = /^(?:0|-?\d+(?:\.\d+)?(?:px|em|rem|%))$/;
+
+function isSafeElementStyleValue(property, value) {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (property === "background") {
+    return normalized === "none" || normalized === "transparent" || isSafeColorValue(normalized);
+  }
+  if (property.startsWith("margin-")) {
+    return normalized === "auto" || signedBoxLength.test(normalized);
+  }
+  if (property.startsWith("padding-")) return boxLength.test(normalized);
+  return true;
+}
+
 function isSafeInlineStyleValue(property, value) {
   const normalized = String(value || "").trim().toLowerCase();
-  if (property === "color") {
-    return /^#[0-9a-f]{3,8}$/i.test(normalized)
-      || /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+(?:\s*,\s*[\d.]+)?\s*\)$/i.test(normalized);
-  }
+  if (property === "color") return isSafeColorValue(normalized);
   if (property === "font-size") return /^\d+(?:\.\d+)?px$/.test(normalized);
   if (property === "font-style") return /^(normal|italic)$/.test(normalized);
   if (property === "font-weight") return /^(normal|bold|[1-9]00)$/.test(normalized);
@@ -284,6 +312,9 @@ function parseStyle(styleText) {
 function patchStyleText(styleText, property, value) {
   const normalizedProperty = String(property || "").trim().toLowerCase();
   if (!allowedStyleProperties.has(normalizedProperty)) return null;
+  if (value != null && value !== "" && !isSafeElementStyleValue(normalizedProperty, value)) {
+    return null;
+  }
 
   const declarations = parseStyle(styleText);
   const existing = declarations.find(

@@ -459,7 +459,42 @@ Use `editor.refreshFit()` after a host layout change that cannot be observed by
 | `undo()` | `Promise<boolean>` | Restores the previous snapshot when available. |
 | `redo()` | `Promise<boolean>` | Restores the next snapshot when available. |
 | `flush()` | `Promise<string>` | Commits active text and waits for pending callbacks. |
+| `applyStyleOperations(operations, element?)` | `boolean` | Applies inline styles (`{ property, value }[]`) to the selected element or to `element` in the preview. An empty `value` removes the property. Supports history and `onChange`. See [Host style operations](#host-style-operations). |
 | `destroy()` | `void` | Removes runtime state, listeners, UI, and mounted elements. |
+
+### Host style operations
+
+`applyStyleOperations` lets a host application build its own style controls (for
+example a toolbar next to the editor) instead of relying on the built-in text
+toolbar. Combine it with `onSelectionChange` to know which element is selected.
+
+```js
+const editor = mountHtmlEditor({
+  container,
+  html,
+  onSelectionChange(selection) {
+    selectedElement = selection?.element ?? null;
+  },
+});
+
+editor.applyStyleOperations([
+  { property: "background", value: "#f7f5fb" },
+  { property: "padding-top", value: "48px" },
+  { property: "margin-bottom", value: "" }, // removes the property
+]);
+```
+
+Properties accepted on elements are limited by an allowlist in `htmlPatch.js`. The
+box-model properties added for host toolbars are also value-checked:
+
+| Property | Accepted values |
+| --- | --- |
+| `background` | `none`, `transparent`, hex, `rgb()` or `rgba()` color |
+| `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | `auto`, `0`, or a signed length in `px`, `em`, `rem`, `%` |
+| `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | `0`, or a non-negative length in `px`, `em`, `rem`, `%` |
+
+The `background` shorthand replaces any existing background image or gradient on
+that element. Anything else is rejected and the source is left unchanged.
 
 ### Relative resources and `baseUrl`
 
