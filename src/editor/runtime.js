@@ -1099,6 +1099,10 @@ export function createHtmlEditorRuntime({
   // Mirrors the default UI's onStyleOperations flow so history, onChange and the
   // selection overlay stay in sync. Applies to the selected element unless an
   // element inside the preview document is passed explicitly.
+  //
+  // The patch is dry-run against the source first, so a rejected change (for
+  // example an unsafe value) leaves no history entry and never touches the preview,
+  // and a change that does not alter the source is a no-op.
   function applyStyleOperations(operations, element = selectedElement()) {
     if (state.destroyed || state.readonly) return false;
     const list = Array.isArray(operations)
@@ -1107,6 +1111,23 @@ export function createHtmlEditorRuntime({
     if (list.length === 0 || !element?.isConnected) return false;
 
     stopInlineEdit({ commit: true });
+    if (!element.isConnected) return false;
+
+    const patches = [{
+      target: clone(targetForElement(element)),
+      operations: list.map((operation) => ({ type: "inline-style", ...operation })),
+    }];
+    const dryRun = patchElementsInHtml(state.source, patches);
+    if (!dryRun.matched) {
+      reportError(runtimeError("The style change could not be applied to the source HTML", {
+        code: "HTML_PATCH_FAILED",
+        failedIndex: dryRun.failedIndex,
+        patches,
+      }));
+      return false;
+    }
+    if (!dryRun.changed) return true;
+
     recordHistory();
     for (const { property, value } of list) {
       if (value == null || value === "") element.style.removeProperty(property);
