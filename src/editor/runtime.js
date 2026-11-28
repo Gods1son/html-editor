@@ -624,6 +624,17 @@ export function createHtmlEditorRuntime({
     }], reason);
   }
 
+  function commitAttributeOperations(operations, element, reason = "attribute") {
+    const target = targetForElement(element);
+    return commitPatches([{
+      target,
+      operations: operations.map((operation) => ({
+        type: "set-attribute",
+        ...operation,
+      })),
+    }], reason);
+  }
+
   function commitInlineText(element, originalText, editSnapshot) {
     const text = editableTextValue(element);
     const preservesMarkup = editSnapshot != null;
@@ -1141,6 +1152,47 @@ export function createHtmlEditorRuntime({
     return committed;
   }
 
+  // Host-driven attribute change, for example replacing an image. Only `src` and `alt`
+  // on <img> are writable and values are validated (see htmlPatch.js). Like
+  // applyStyleOperations, the patch is dry-run against the source first, so a rejected
+  // value leaves no history entry and never touches the preview.
+  function applyAttributeOperations(operations, element = selectedElement()) {
+    if (state.destroyed || state.readonly) return false;
+    const list = Array.isArray(operations)
+      ? operations.filter((operation) => operation && operation.name)
+      : [];
+    if (list.length === 0 || !element?.isConnected) return false;
+
+    stopInlineEdit({ commit: true });
+    if (!element.isConnected) return false;
+
+    const patches = [{
+      target: clone(targetForElement(element)),
+      operations: list.map((operation) => ({ type: "set-attribute", ...operation })),
+    }];
+    const dryRun = patchElementsInHtml(state.source, patches);
+    if (!dryRun.matched) {
+      reportError(runtimeError("The attribute change could not be applied to the source HTML", {
+        code: "HTML_PATCH_FAILED",
+        failedIndex: dryRun.failedIndex,
+        patches,
+      }));
+      return false;
+    }
+    if (!dryRun.changed) return true;
+
+    recordHistory();
+    for (const { name, value } of list) {
+      element.setAttribute(String(name).trim().toLowerCase(), String(value));
+    }
+
+    const committed = commitAttributeOperations(list, element, "attribute");
+    const snapshot = refreshSelection();
+    state.ui?.updateSelection(snapshot, null);
+    onSelectionChange(snapshot);
+    return committed;
+  }
+
   function destroy() {
     if (state.destroyed) return;
     state.destroyed = true;
@@ -1195,6 +1247,7 @@ export function createHtmlEditorRuntime({
     redo,
     flush,
     applyStyleOperations,
+    applyAttributeOperations,
     destroy,
   };
 

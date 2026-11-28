@@ -410,6 +410,87 @@ function patchOpeningTagId(elementHtml, id) {
   return `${openingTag.slice(0, insertAt)}${idAttribute}${openingTag.slice(insertAt)}${rest}`;
 }
 
+// Host-driven attribute edits (for example replacing an image). Only an allowlist of
+// attributes on specific tags is writable, and values are checked: `src` must be an https
+// URL or a same-origin absolute path (never javascript:, data:, or protocol-relative).
+const editableAttributesByTag = {
+  img: new Set(["src", "alt"]),
+};
+const maxAttributeValueLength = 2048;
+
+function isSafeElementAttributeValue(name, value) {
+  const text = String(value ?? "");
+  if (/[\u0000-\u001f\u007f]/.test(text) || text.length > maxAttributeValueLength) return false;
+  if (name === "alt") return true;
+  if (name === "src") {
+    const trimmed = text.trim();
+    if (trimmed.length === 0 || /\s/.test(trimmed)) return false;
+    if (trimmed.startsWith("/")) return !trimmed.startsWith("//") && !trimmed.includes("\\");
+    try {
+      return new URL(trimmed).protocol === "https:";
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+// Finds `name` among the attributes of an opening tag by scanning it, so text that looks
+// like an attribute inside another attribute's quoted value is never matched.
+function findAttributeRange(openingTag, name) {
+  const wanted = name.toLowerCase();
+  let index = 1;
+  while (index < openingTag.length && !/[\s/>]/.test(openingTag[index])) index += 1;
+
+  while (index < openingTag.length) {
+    while (index < openingTag.length && /[\s/]/.test(openingTag[index])) index += 1;
+    if (index >= openingTag.length || openingTag[index] === ">") return null;
+
+    const start = index;
+    while (index < openingTag.length && !/[\s=/>]/.test(openingTag[index])) index += 1;
+    const attributeName = openingTag.slice(start, index).toLowerCase();
+
+    let lookahead = index;
+    while (lookahead < openingTag.length && /\s/.test(openingTag[lookahead])) lookahead += 1;
+    if (openingTag[lookahead] === "=") {
+      index = lookahead + 1;
+      while (index < openingTag.length && /\s/.test(openingTag[index])) index += 1;
+      const quote = openingTag[index];
+      if (quote === '"' || quote === "'") {
+        const close = openingTag.indexOf(quote, index + 1);
+        index = close < 0 ? openingTag.length : close + 1;
+      } else {
+        while (index < openingTag.length && !/[\s>]/.test(openingTag[index])) index += 1;
+      }
+    }
+
+    if (attributeName === wanted) return { start, end: index };
+  }
+  return null;
+}
+
+function patchOpeningTagAttribute(elementHtml, node, name, value) {
+  const attributeName = String(name || "").trim().toLowerCase();
+  if (!editableAttributesByTag[node.name]?.has(attributeName)) return null;
+  if (value == null || !isSafeElementAttributeValue(attributeName, value)) return null;
+
+  const openEnd = findOpenTagEnd(elementHtml);
+  if (openEnd < 0) return null;
+
+  const openingTag = elementHtml.slice(0, openEnd + 1);
+  const rest = elementHtml.slice(openEnd + 1);
+  const normalizedValue = attributeName === "src" ? String(value).trim() : String(value);
+  const attribute = `${attributeName}="${escapeAttribute(normalizedValue)}"`;
+  const existing = findAttributeRange(openingTag, attributeName);
+
+  if (existing) {
+    return `${openingTag.slice(0, existing.start)}${attribute}${openingTag.slice(existing.end)}${rest}`;
+  }
+
+  const insertAt = openingTag.endsWith("/>") ? openingTag.length - 2 : openingTag.length - 1;
+  return `${openingTag.slice(0, insertAt).replace(/\s*$/, "")} ${attribute}${openingTag.slice(insertAt)}${rest}`;
+}
+
 function hasElementChildren(node) {
   return (node.children || []).some(isElementNode);
 }
@@ -498,6 +579,13 @@ function patchElementHtml(elementHtml, node, operations) {
 
     if (operation.type === "inline-style") {
       const patched = patchOpeningTagStyle(next, operation.property, operation.value);
+      if (patched == null) return null;
+      next = patched;
+      continue;
+    }
+
+    if (operation.type === "set-attribute") {
+      const patched = patchOpeningTagAttribute(next, node, operation.name, operation.value);
       if (patched == null) return null;
       next = patched;
       continue;

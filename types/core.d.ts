@@ -13,6 +13,13 @@ export type InlineStyleOperation = {
   value: string;
 };
 
+export type SetAttributeOperation = {
+  type: "set-attribute";
+  /** Only `src` and `alt` on `<img>` are writable. */
+  name: "src" | "alt";
+  value: string;
+};
+
 export type TextContentOperation = {
   type: "text-content";
   value: string;
@@ -37,6 +44,7 @@ export type StructuralOperation =
 
 export type HtmlOperation =
   | InlineStyleOperation
+  | SetAttributeOperation
   | TextContentOperation
   | TextNodeContentOperation
   | InnerHtmlOperation

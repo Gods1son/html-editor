@@ -52,6 +52,10 @@ function assertPublicApiTypes(
     { property: "background", value: "#ffffff" },
     { property: "padding-top", value: "" },
   ]);
+  mounted.applyAttributeOperations([
+    { name: "src", value: "https://example.com/hero.png" },
+    { name: "alt", value: "Hero image" },
+  ]);
   mounted.scale;
   mounted.destroy();
 

@@ -49,6 +49,16 @@ export interface HtmlEditor {
     operations: Array<{ property: string; value: string }>,
     element?: Element,
   ): boolean;
+  /**
+   * Changes attributes of the selected element (or `element`, which must live in the preview
+   * document). Only `src` and `alt` on `<img>` are accepted; `src` must be an https URL or a
+   * same-origin absolute path. Recorded in history and reported through `onChange`.
+   * Returns `false` when read-only, nothing is selected, or the patch is rejected.
+   */
+  applyAttributeOperations(
+    operations: Array<{ name: "src" | "alt"; value: string }>,
+    element?: Element,
+  ): boolean;
   destroy(): void;
 }
 

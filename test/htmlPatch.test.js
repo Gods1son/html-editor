@@ -787,3 +787,85 @@ test("accepts only known text-align keywords", () => {
   assert.equal(cleared.matched, true);
   assert.equal(cleared.html, '<p id="copy">Hello</p>');
 });
+
+test("set-attribute replaces an image src and alt in place", () => {
+  const source = '<section><img id="hero" class="img-fluid" src="https://placehold.co/600x400" alt="Old" width="600"></section>';
+  const result = patchElementInHtml(source, { id: "hero" }, [
+    { type: "set-attribute", name: "src", value: "https://cdn.example.com/a b.png".replace(" ", "%20") },
+    { type: "set-attribute", name: "alt", value: 'A "quoted" <alt>' },
+  ]);
+
+  assert.equal(result.matched, true);
+  assert.equal(
+    result.html,
+    '<section><img id="hero" class="img-fluid" src="https://cdn.example.com/a%20b.png" alt="A &quot;quoted&quot; &lt;alt&gt;" width="600"></section>',
+  );
+});
+
+test("set-attribute adds a missing attribute and allows an empty alt", () => {
+  const source = '<img id="hero" src="https://placehold.co/10x10" />';
+  const result = patchElementInHtml(source, { id: "hero" }, [
+    { type: "set-attribute", name: "alt", value: "" },
+  ]);
+
+  assert.equal(result.matched, true);
+  assert.equal(result.html, '<img id="hero" src="https://placehold.co/10x10" alt=""/>');
+});
+
+test("set-attribute accepts a same-origin absolute path and trims src", () => {
+  const source = '<img id="hero" src="x.png">';
+  const result = patchElementInHtml(source, { id: "hero" }, [
+    { type: "set-attribute", name: "src", value: "  /uploads/hero.png  " },
+  ]);
+
+  assert.equal(result.matched, true);
+  assert.equal(result.html, '<img id="hero" src="/uploads/hero.png">');
+});
+
+test("set-attribute ignores attribute text inside another attribute value and data-src", () => {
+  const source = '<img id="hero" data-src="keep" alt="see src=old" src="https://placehold.co/1x1">';
+  const result = patchElementInHtml(source, { id: "hero" }, [
+    { type: "set-attribute", name: "src", value: "https://cdn.example.com/new.png" },
+  ]);
+
+  assert.equal(result.matched, true);
+  assert.equal(
+    result.html,
+    '<img id="hero" data-src="keep" alt="see src=old" src="https://cdn.example.com/new.png">',
+  );
+});
+
+test("set-attribute rejects unsafe sources, other attributes and other tags", () => {
+  const source = '<img id="hero" src="https://placehold.co/1x1"><p id="copy">x</p>';
+  const rejected = [
+    [{ id: "hero" }, "src", "javascript:alert(1)"],
+    [{ id: "hero" }, "src", "data:image/png;base64,AAAA"],
+    [{ id: "hero" }, "src", "//evil.example.com/a.png"],
+    [{ id: "hero" }, "src", "http://example.com/a.png"],
+    [{ id: "hero" }, "src", "https://example.com/a b.png"],
+    [{ id: "hero" }, "src", ""],
+    [{ id: "hero" }, "src", "/a\\b.png"],
+    [{ id: "hero" }, "alt", "bad\u0000alt"],
+    [{ id: "hero" }, "onerror", "alert(1)"],
+    [{ id: "hero" }, "style", "color: red"],
+    [{ id: "hero" }, "srcset", "https://example.com/a.png 2x"],
+    [{ id: "copy" }, "src", "https://example.com/a.png"],
+    [{ id: "copy" }, "alt", "nope"],
+  ];
+
+  for (const [target, name, value] of rejected) {
+    const result = patchElementInHtml(source, target, [{ type: "set-attribute", name, value }]);
+    assert.equal(result.matched, false, `${name}: ${value} should be rejected`);
+    assert.equal(result.html, source);
+  }
+});
+
+test("set-attribute reports no change when the value is already set", () => {
+  const source = '<img id="hero" src="https://example.com/a.png" alt="A">';
+  const result = patchElementInHtml(source, { id: "hero" }, [
+    { type: "set-attribute", name: "alt", value: "A" },
+  ]);
+
+  assert.equal(result.matched, true);
+  assert.equal(result.changed, false);
+});

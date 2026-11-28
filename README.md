@@ -460,7 +460,25 @@ Use `editor.refreshFit()` after a host layout change that cannot be observed by
 | `redo()` | `Promise<boolean>` | Restores the next snapshot when available. |
 | `flush()` | `Promise<string>` | Commits active text and waits for pending callbacks. |
 | `applyStyleOperations(operations, element?)` | `boolean` | Applies inline styles (`{ property, value }[]`) to the selected element or to `element` in the preview. An empty `value` removes the property. Supports history and `onChange`. See [Host style operations](#host-style-operations). |
+| `applyAttributeOperations(operations, element?)` | `boolean` | Sets `src` and `alt` (`{ name, value }[]`) on the selected `<img>` or on `element` in the preview. Values are validated and the change supports history and `onChange`. See [Host attribute operations](#host-attribute-operations). |
 | `destroy()` | `void` | Removes runtime state, listeners, UI, and mounted elements. |
+
+### Host attribute operations
+
+`applyAttributeOperations` lets a host application replace an image (for example
+after uploading a file) without exposing arbitrary attribute editing:
+
+```js
+editor.applyAttributeOperations([
+  { name: "src", value: "https://cdn.example.com/hero.png" },
+  { name: "alt", value: "A calm morning workspace" },
+]);
+```
+
+Only `src` and `alt` on `<img>` elements are writable. `src` must be an `https` URL or a
+same-origin absolute path such as `/images/hero.png`; `javascript:`, `data:`,
+protocol-relative URLs, whitespace and control characters are rejected. `alt` may be empty
+(a decorative image). Anything else is rejected and the source is left unchanged.
 
 ### Host style operations
 
