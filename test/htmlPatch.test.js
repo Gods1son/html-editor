@@ -760,6 +760,64 @@ test("still rejects properties outside the style allowlist", () => {
   assert.equal(result.html, source);
 });
 
+test("applies and clears host positioning styles", () => {
+  const source = '<div id="box">x</div>';
+  const positioned = patchElementInHtml(source, { id: "box" }, [
+    { type: "inline-style", property: "position", value: "absolute" },
+    { type: "inline-style", property: "top", value: "12.5px" },
+    { type: "inline-style", property: "right", value: "-4px" },
+    { type: "inline-style", property: "bottom", value: "auto" },
+    { type: "inline-style", property: "left", value: "0" },
+  ]);
+
+  assert.equal(positioned.matched, true);
+  assert.equal(
+    positioned.html,
+    '<div id="box" style="position: absolute; top: 12.5px; right: -4px; bottom: auto; left: 0">x</div>',
+  );
+
+  const cleared = patchElementInHtml(positioned.html, { id: "box" }, [
+    { type: "inline-style", property: "position", value: "" },
+    { type: "inline-style", property: "top", value: "" },
+    { type: "inline-style", property: "right", value: "" },
+    { type: "inline-style", property: "bottom", value: "" },
+    { type: "inline-style", property: "left", value: "" },
+  ]);
+
+  assert.equal(cleared.matched, true);
+  assert.equal(cleared.html, '<div id="box">x</div>');
+});
+
+test("accepts inherit and rejects fixed or sticky position", () => {
+  const source = '<div id="box">x</div>';
+  for (const value of ["static", "relative", "absolute", "inherit", "ABSOLUTE"]) {
+    const result = patchElementInHtml(source, { id: "box" }, [
+      { type: "inline-style", property: "position", value },
+    ]);
+    assert.equal(result.matched, true, `${value} should be accepted`);
+  }
+  for (const value of ["fixed", "sticky", "absolute; top: 0", "foo"]) {
+    const result = patchElementInHtml(source, { id: "box" }, [
+      { type: "inline-style", property: "position", value },
+    ]);
+    assert.equal(result.matched, false, `${value} should be rejected`);
+    assert.equal(result.html, source);
+  }
+});
+
+test("rejects unsafe or malformed position offsets", () => {
+  const source = '<div id="box">x</div>';
+  for (const property of ["top", "right", "bottom", "left"]) {
+    for (const value of ["10", "calc(1px + 2px)", "1px; position: fixed", "url(x)", "inherit"]) {
+      const result = patchElementInHtml(source, { id: "box" }, [
+        { type: "inline-style", property, value },
+      ]);
+      assert.equal(result.matched, false, `${property}: ${value} should be rejected`);
+      assert.equal(result.html, source);
+    }
+  }
+});
+
 test("accepts only known text-align keywords", () => {
   const source = '<p id="copy" style="color: #111">Hello</p>';
 

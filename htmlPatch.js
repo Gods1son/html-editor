@@ -4,6 +4,7 @@ import { patchTableElementHtml } from "./tablePatch.js";
 
 const allowedStyleProperties = new Set([
   "background",
+  "bottom",
   "box-sizing",
   "color",
   "display",
@@ -24,6 +25,7 @@ const allowedStyleProperties = new Set([
   "padding-right",
   "padding-top",
   "position",
+  "right",
   "text-align",
   "text-decoration-line",
   "top",
@@ -159,10 +161,17 @@ function isSafeColorValue(normalized) {
 const boxLength = /^(?:0|\d+(?:\.\d+)?(?:px|em|rem|%))$/;
 const signedBoxLength = /^(?:0|-?\d+(?:\.\d+)?(?:px|em|rem|%))$/;
 const textAlignValue = /^(?:left|right|center|justify|start|end)$/;
+const positionValue = /^(?:static|relative|absolute|inherit)$/;
+// Offsets also come from drag moves, which write JS numbers (a tiny value can print as 1e-7).
+const offsetLength = /^(?:0|-?\d+(?:\.\d+)?(?:e-?\d+)?(?:px|em|rem|%))$/;
 
 function isSafeElementStyleValue(property, value) {
   const normalized = String(value ?? "").trim().toLowerCase();
   if (property === "text-align") return textAlignValue.test(normalized);
+  if (property === "position") return positionValue.test(normalized);
+  if (property === "left" || property === "top" || property === "right" || property === "bottom") {
+    return normalized === "auto" || offsetLength.test(normalized);
+  }
   if (property === "background") {
     return normalized === "none" || normalized === "transparent" || isSafeColorValue(normalized);
   }

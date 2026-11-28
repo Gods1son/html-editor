@@ -511,6 +511,8 @@ box-model properties added for host toolbars are also value-checked:
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | `auto`, `0`, or a signed length in `px`, `em`, `rem`, `%` |
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | `0`, or a non-negative length in `px`, `em`, `rem`, `%` |
 | `text-align` | `left`, `right`, `center`, `justify`, `start`, `end` |
+| `position` | `static`, `relative`, `absolute`, `inherit` |
+| `top`, `right`, `bottom`, `left` | `auto`, `0`, or a signed length in `px`, `em`, `rem`, `%` |
 
 The `background` shorthand replaces any existing background image or gradient on
 that element. `text-align` is inherited, so setting it on a container aligns all
