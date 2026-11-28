@@ -1183,7 +1183,18 @@ export function createHtmlEditorRuntime({
 
     recordHistory();
     for (const { name, value } of list) {
-      element.setAttribute(String(name).trim().toLowerCase(), String(value));
+      const attributeName = String(name).trim().toLowerCase();
+      const text = String(value);
+      // An empty class or id removes the attribute (mirrors the source patch).
+      if ((attributeName === "class" || attributeName === "id") && text.trim() === "") {
+        element.removeAttribute(attributeName);
+      } else if (attributeName === "class") {
+        element.setAttribute("class", text.trim().split(/\s+/).join(" "));
+      } else if (attributeName === "id") {
+        element.setAttribute("id", text.trim());
+      } else {
+        element.setAttribute(attributeName, text);
+      }
     }
 
     const committed = commitAttributeOperations(list, element, "attribute");

@@ -15,8 +15,11 @@ export type InlineStyleOperation = {
 
 export type SetAttributeOperation = {
   type: "set-attribute";
-  /** Only `src` and `alt` on `<img>` are writable. */
-  name: "src" | "alt";
+  /**
+   * `src` and `alt` are writable on `<img>`; `class` and `id` on any element
+   * (an empty value removes the attribute).
+   */
+  name: "src" | "alt" | "class" | "id";
   value: string;
 };
 

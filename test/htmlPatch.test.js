@@ -918,6 +918,67 @@ test("set-attribute rejects unsafe sources, other attributes and other tags", ()
   }
 });
 
+test("set-attribute edits class and id on any element and normalizes class spacing", () => {
+  const source = '<section id="hero" class="old" data-x="class=keep"><p>x</p></section>';
+  const result = patchElementInHtml(source, { id: "hero" }, [
+    { type: "set-attribute", name: "class", value: "  py-5   lp-hero  " },
+    { type: "set-attribute", name: "id", value: " intro " },
+  ]);
+
+  assert.equal(result.matched, true);
+  assert.equal(
+    result.html,
+    '<section id="intro" class="py-5 lp-hero" data-x="class=keep"><p>x</p></section>',
+  );
+});
+
+test("set-attribute adds a missing class and removes class and id with an empty value", () => {
+  const added = patchElementInHtml('<p id="copy">x</p>', { id: "copy" }, [
+    { type: "set-attribute", name: "class", value: "lead" },
+  ]);
+  assert.equal(added.html, '<p id="copy" class="lead">x</p>');
+
+  const removed = patchElementInHtml('<p id="copy" class="lead" title="t">x</p>', { id: "copy" }, [
+    { type: "set-attribute", name: "class", value: "" },
+  ]);
+  assert.equal(removed.matched, true);
+  assert.equal(removed.html, '<p id="copy" title="t">x</p>');
+
+  const removedId = patchElementInHtml('<p id="copy" class="lead">x</p>', { id: "copy" }, [
+    { type: "set-attribute", name: "id", value: "" },
+  ]);
+  assert.equal(removedId.matched, true);
+  assert.equal(removedId.html, '<p class="lead">x</p>');
+
+  const missing = patchElementInHtml('<p id="copy">x</p>', { id: "copy" }, [
+    { type: "set-attribute", name: "class", value: "" },
+  ]);
+  assert.equal(missing.matched, true);
+  assert.equal(missing.changed, false);
+});
+
+test("set-attribute rejects unsafe class and id values", () => {
+  const source = '<p id="copy">x</p>';
+  const rejected = [
+    ["class", 'a" onclick="alert(1)'],
+    ["class", "a<b"],
+    ["class", "1abc"],
+    ["class", "-x"],
+    ["class", "a;b"],
+    ["class", "bad\u0000class"],
+    ["id", "has space"],
+    ["id", "1abc"],
+    ["id", "a\"b"],
+    ["id", "x".repeat(129)],
+  ];
+
+  for (const [name, value] of rejected) {
+    const result = patchElementInHtml(source, { id: "copy" }, [{ type: "set-attribute", name, value }]);
+    assert.equal(result.matched, false, `${name}: ${value} should be rejected`);
+    assert.equal(result.html, source);
+  }
+});
+
 test("set-attribute reports no change when the value is already set", () => {
   const source = '<img id="hero" src="https://example.com/a.png" alt="A">';
   const result = patchElementInHtml(source, { id: "hero" }, [

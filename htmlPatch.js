@@ -425,12 +425,28 @@ function patchOpeningTagId(elementHtml, id) {
 const editableAttributesByTag = {
   img: new Set(["src", "alt"]),
 };
+// `class` and `id` can be edited on any element. An empty value removes the attribute.
+const removableGlobalAttributes = new Set(["class", "id"]);
 const maxAttributeValueLength = 2048;
+const classTokenPattern = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+const idPattern = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+function normalizeClassValue(text) {
+  return text.trim().split(/\s+/).filter(Boolean).join(" ");
+}
 
 function isSafeElementAttributeValue(name, value) {
   const text = String(value ?? "");
   if (/[\u0000-\u001f\u007f]/.test(text) || text.length > maxAttributeValueLength) return false;
   if (name === "alt") return true;
+  if (name === "class") {
+    const normalized = normalizeClassValue(text);
+    return normalized === "" || normalized.split(" ").every((token) => classTokenPattern.test(token));
+  }
+  if (name === "id") {
+    const trimmed = text.trim();
+    return trimmed === "" || (trimmed.length <= 128 && idPattern.test(trimmed));
+  }
   if (name === "src") {
     const trimmed = text.trim();
     if (trimmed.length === 0 || /\s/.test(trimmed)) return false;
@@ -480,7 +496,8 @@ function findAttributeRange(openingTag, name) {
 
 function patchOpeningTagAttribute(elementHtml, node, name, value) {
   const attributeName = String(name || "").trim().toLowerCase();
-  if (!editableAttributesByTag[node.name]?.has(attributeName)) return null;
+  const isGlobal = removableGlobalAttributes.has(attributeName);
+  if (!isGlobal && !editableAttributesByTag[node.name]?.has(attributeName)) return null;
   if (value == null || !isSafeElementAttributeValue(attributeName, value)) return null;
 
   const openEnd = findOpenTagEnd(elementHtml);
@@ -488,9 +505,18 @@ function patchOpeningTagAttribute(elementHtml, node, name, value) {
 
   const openingTag = elementHtml.slice(0, openEnd + 1);
   const rest = elementHtml.slice(openEnd + 1);
-  const normalizedValue = attributeName === "src" ? String(value).trim() : String(value);
-  const attribute = `${attributeName}="${escapeAttribute(normalizedValue)}"`;
+  let normalizedValue = String(value);
+  if (attributeName === "src" || attributeName === "id") normalizedValue = normalizedValue.trim();
+  if (attributeName === "class") normalizedValue = normalizeClassValue(normalizedValue);
   const existing = findAttributeRange(openingTag, attributeName);
+
+  if (isGlobal && normalizedValue === "") {
+    if (!existing) return elementHtml;
+    const before = openingTag.slice(0, existing.start).replace(/\s+$/, "");
+    return `${before}${openingTag.slice(existing.end)}${rest}`;
+  }
+
+  const attribute = `${attributeName}="${escapeAttribute(normalizedValue)}"`;
 
   if (existing) {
     return `${openingTag.slice(0, existing.start)}${attribute}${openingTag.slice(existing.end)}${rest}`;

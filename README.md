@@ -460,7 +460,7 @@ Use `editor.refreshFit()` after a host layout change that cannot be observed by
 | `redo()` | `Promise<boolean>` | Restores the next snapshot when available. |
 | `flush()` | `Promise<string>` | Commits active text and waits for pending callbacks. |
 | `applyStyleOperations(operations, element?)` | `boolean` | Applies inline styles (`{ property, value }[]`) to the selected element or to `element` in the preview. An empty `value` removes the property. Supports history and `onChange`. See [Host style operations](#host-style-operations). |
-| `applyAttributeOperations(operations, element?)` | `boolean` | Sets `src` and `alt` (`{ name, value }[]`) on the selected `<img>` or on `element` in the preview. Values are validated and the change supports history and `onChange`. See [Host attribute operations](#host-attribute-operations). |
+| `applyAttributeOperations(operations, element?)` | `boolean` | Sets `src` and `alt` on `<img>`, and `class` and `id` on any element (`{ name, value }[]`), for the selected element or `element` in the preview. Values are validated and the change supports history and `onChange`. See [Host attribute operations](#host-attribute-operations). |
 | `destroy()` | `void` | Removes runtime state, listeners, UI, and mounted elements. |
 
 ### Host attribute operations
@@ -475,7 +475,11 @@ editor.applyAttributeOperations([
 ]);
 ```
 
-Only `src` and `alt` on `<img>` elements are writable. `src` must be an `https` URL or a
+`class` and `id` are writable on any element, and an empty value removes the attribute.
+A `class` is a space-separated list of names made of letters, digits, `_` and `-` (not
+starting with a digit or `-`). An `id` follows the same rule, starts with a letter, is at
+most 128 characters and must be unique, which the host has to check. Otherwise only
+`src` and `alt` on `<img>` elements are writable. `src` must be an `https` URL or a
 same-origin absolute path such as `/images/hero.png`; `javascript:`, `data:`,
 protocol-relative URLs, whitespace and control characters are rejected. `alt` may be empty
 (a decorative image). Anything else is rejected and the source is left unchanged.
